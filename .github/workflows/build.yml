@@ -4,16 +4,28 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --licenses || true
 
       - name: Setup Godot
         uses: chickensoft-games/setup-godot@v2
@@ -22,11 +34,24 @@ jobs:
           use-dotnet: false
           include-templates: true
 
-      - name: Export APK
+      - name: Configure Godot Android SDK
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
+
+      - name: Import project
+        run: |
+          "$GODOT" --headless --editor --path . --quit
+
+      - name: Build APK
         run: |
           mkdir -p build
-          godot --headless --editor --path . --quit
-          godot --headless --path . --export-debug "Android" build/HELLO-THE-VISITOR.apk
+          "$GODOT" --headless --path . --export-debug "Android" build/HELLO-THE-VISITOR.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
