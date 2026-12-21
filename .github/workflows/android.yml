@@ -19,6 +19,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Extract Godot project
+        run: |
+          if [ ! -f HELLO_THE_VISITOR_FULL_GitHub_APK.zip ]; then
+            echo "Project archive is missing!"
+            exit 1
+          fi
+
+          unzip -o HELLO_THE_VISITOR_FULL_GitHub_APK.zip \
+            -x ".github/workflows/android.yml"
+
+          test -f project.godot
+          test -f export_presets.cfg
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -31,7 +44,6 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses || true
-
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-34" \
@@ -40,8 +52,8 @@ jobs:
       - name: Verify Android SDK
         run: |
           sdkmanager --list_installed
-          ls "$ANDROID_HOME/platforms"
-          ls "$ANDROID_HOME/build-tools"
+          test -d "$ANDROID_HOME/platforms/android-34"
+          test -d "$ANDROID_HOME/build-tools/34.0.0"
 
       - name: Download Godot 4.3
         run: |
@@ -54,28 +66,15 @@ jobs:
       - name: Install Godot Export Templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
-
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-
-          unzip -q Godot_v4.3-stable_export_templates.tpz \
-            -d /tmp/godot-templates
-
-          cp /tmp/godot-templates/templates/* \
-            ~/.local/share/godot/export_templates/4.3.stable/
+          unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot-templates
+          cp /tmp/godot-templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
 
       - name: Prepare Godot Project
         run: |
           chmod -R u+rwX .
           mkdir -p .godot/editor
           mkdir -p ~/.config/godot
-
-      - name: Check Export Preset
-        run: |
-          if [ ! -f export_presets.cfg ]; then
-            echo "ERROR: export_presets.cfg is missing!"
-            echo "Create an Android export preset in Godot and commit the file."
-            exit 1
-          fi
 
       - name: Import Godot Project
         run: |
@@ -84,7 +83,6 @@ jobs:
       - name: Build Android APK
         run: |
           mkdir -p build
-
           godot --headless --path . \
             --export-debug "Android" \
             build/HELLO-THE-VISITOR.apk
@@ -95,7 +93,6 @@ jobs:
             echo "APK was not generated!"
             exit 1
           fi
-
           ls -lh build/HELLO-THE-VISITOR.apk
 
       - name: Upload APK
