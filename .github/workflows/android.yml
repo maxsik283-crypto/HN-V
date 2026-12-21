@@ -32,6 +32,32 @@ jobs:
           test -f project.godot
           test -f export_presets.cfg
 
+      - name: Fix Android Export Preset
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("export_presets.cfg")
+          config = path.read_text()
+
+          replacements = {
+              "gradle_build/use_gradle_build": "true",
+              "gradle_build/min_sdk": "23",
+              "gradle_build/target_sdk": "34",
+          }
+
+          for key, value in replacements.items():
+              pattern = rf'(?m)^({re.escape(key)}\s*=\s*).*?$'
+              replacement = rf'\g<1>"{value}"'
+              config, count = re.subn(pattern, replacement, config)
+              if count == 0:
+                  raise SystemExit(f"Setting not found: {key}")
+
+          path.write_text(config)
+          print("Android export preset fixed!")
+          PY
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
