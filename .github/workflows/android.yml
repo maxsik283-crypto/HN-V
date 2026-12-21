@@ -40,20 +40,15 @@ jobs:
       - name: Verify Android SDK
         run: |
           sdkmanager --list_installed
-          echo "ANDROID_HOME=$ANDROID_HOME"
           ls "$ANDROID_HOME/platforms"
           ls "$ANDROID_HOME/build-tools"
 
       - name: Download Godot 4.3
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
-
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
-
           sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
-
           sudo chmod +x /usr/local/bin/godot
-
           godot --version
 
       - name: Install Godot Export Templates
@@ -68,11 +63,19 @@ jobs:
           cp /tmp/godot-templates/templates/* \
             ~/.local/share/godot/export_templates/4.3.stable/
 
-      - name: Configure Android SDK
+      - name: Prepare Godot Project
         run: |
+          chmod -R u+rwX .
+          mkdir -p .godot/editor
           mkdir -p ~/.config/godot
 
-          godot --headless --editor --path . --quit
+      - name: Check Export Preset
+        run: |
+          if [ ! -f export_presets.cfg ]; then
+            echo "ERROR: export_presets.cfg is missing!"
+            echo "Create an Android export preset in Godot and commit the file."
+            exit 1
+          fi
 
       - name: Import Godot Project
         run: |
@@ -88,7 +91,7 @@ jobs:
 
       - name: Verify APK
         run: |
-          if [ ! -f build/HELLO-THE-VISITOR.apk ]; then
+          if [ ! -s build/HELLO-THE-VISITOR.apk ]; then
             echo "APK was not generated!"
             exit 1
           fi
