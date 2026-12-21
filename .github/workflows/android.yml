@@ -1,4 +1,3 @@
-
 name: Build HELLO THE VISITOR Android
 
 on:
@@ -6,31 +5,20 @@ on:
   push:
     branches:
       - main
-      - master
-  pull_request:
-
-permissions:
-  contents: read
 
 jobs:
-  build-android:
-    name: Build Android APK
+  build:
     runs-on: ubuntu-latest
 
-    env:
-      GODOT_VERSION: 4.3
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -42,32 +30,24 @@ jobs:
             platforms;android-34
             build-tools;34.0.0
 
-      - name: Install Godot
+      - name: Download Godot
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
+          chmod +x Godot_v4.3-stable_linux.x86_64
           sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
-          sudo chmod +x /usr/local/bin/godot
-          godot --version
 
-      - name: Install Godot Export Templates
+      - name: Download Godot Export Templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot-templates
+          cp -r /tmp/godot-templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
 
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
-          mkdir -p "$RUNNER_TEMP/godot-templates"
-
-          unzip -q Godot_v4.3-stable_export_templates.tpz \
-            -d "$RUNNER_TEMP/godot-templates"
-
-          cp -a "$RUNNER_TEMP/godot-templates/templates/." \
-            "$HOME/.local/share/godot/export_templates/4.3.stable/"
-
-      - name: Check Android SDK
+      - name: Configure Android Environment
         run: |
-          java -version
-          adb version
-          sdkmanager --list_installed
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
 
       - name: Import Godot Project
         run: |
@@ -76,25 +56,15 @@ jobs:
       - name: Build Android APK
         run: |
           mkdir -p build
+          godot --headless --path . --export-debug "Android" build/HELLO-THE-VISITOR.apk
 
-          godot --headless \
-            --path . \
-            --export-debug "Android" \
-            build/HELLO-THE-VISITOR.apk
-
-      - name: Verify APK
+      - name: Check APK
         run: |
-          if [ ! -f build/HELLO-THE-VISITOR.apk ]; then
-            echo "ERROR: APK was not created!"
-            exit 1
-          fi
-
+          test -f build/HELLO-THE-VISITOR.apk
           ls -lh build/HELLO-THE-VISITOR.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: HELLO-THE-VISITOR-Android
+          name: HELLO-THE-VISITOR-APK
           path: build/HELLO-THE-VISITOR.apk
-          if-no-files-found: error
-          retention-days: 14
